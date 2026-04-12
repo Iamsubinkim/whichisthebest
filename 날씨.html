@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>오늘의 코디 가이드 - 실시간</title>
+    <title>오늘 뭐 입지? - 실시간 날씨</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;700;900&display=swap" rel="stylesheet">
     <style>
@@ -21,7 +21,7 @@
     
     <div class="glass-panel max-w-sm w-full rounded-[3.5rem] p-10 shadow-3xl text-white relative z-10 border border-white/20">
         <div class="flex justify-between items-center mb-8">
-            <span id="status-text" class="text-[10px] font-black uppercase tracking-widest opacity-70">위치 찾는 중...</span>
+            <span id="status-text" class="text-[10px] font-black uppercase tracking-widest opacity-70">위치 파악 중...</span>
             <div id="loader" class="loading-spinner"></div>
         </div>
 
@@ -36,9 +36,9 @@
 
         <div class="bg-white rounded-[2.5rem] p-8 shadow-2xl flex flex-col items-center">
             <div id="outfit-icon" class="text-7xl mb-6 transition-all duration-500">⏳</div>
-            <h2 id="outfit-title" class="text-2xl font-black mb-3 text-slate-900 tracking-tight text-center">날씨 확인 중</h2>
+            <h2 id="outfit-title" class="text-2xl font-black mb-3 text-slate-900 tracking-tight text-center">날씨 분석 중</h2>
             <p id="outfit-desc" class="text-[13px] font-semibold leading-relaxed text-slate-500 text-center break-keep">
-                잠시만 기다려주세요.<br>오늘의 날씨를 분석하고 있습니다.
+                현재 위치의 날씨를 확인하고 있어요.<br>잠시만 기다려주세요!
             </p>
         </div>
 
@@ -48,6 +48,7 @@
     </div>
 
     <script>
+        // 온도별 코디 데이터
         const outfitData = [
             { max: 4, title: "패딩, 두꺼운 코트", desc: "기모바지, 목도리 필수!<br>따뜻함이 최고예요.", icon: "🧥", bg: "#334155" },
             { max: 8, title: "코트, 가죽 자켓", desc: "히트텍이나 얇은 니트를<br>겹쳐 입으세요.", icon: "🧥", bg: "#475569" },
@@ -59,6 +60,7 @@
             { max: 100, title: "민소매, 반바지", desc: "매우 더운 날씨예요.<br>최대한 가볍게!", icon: "🩳", bg: "#f87171" }
         ];
 
+        // 1. 위치 정보 가져오기 (GPS)
         function getLocation() {
             document.getElementById('loader').style.display = 'block';
             document.getElementById('status-text').innerText = "위치 확인 중...";
@@ -69,37 +71,40 @@
             }
         }
 
+        // 2. Open-Meteo 실시간 API 호출
         async function getWeather(position) {
             const lat = position.coords.latitude;
             const lon = position.coords.longitude;
             document.getElementById('status-text').innerText = "실시간 날씨 적용됨";
 
             try {
-                // Open-Meteo API: 기온, 풍속, 강수확률 호출
+                // 기온, 풍속, 강수확률을 한 번에 가져옴
                 const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&hourly=precipitation_probability`;
                 const response = await fetch(url);
                 const data = await response.json();
 
                 const temp = Math.round(data.current_weather.temperature);
                 const wind = data.current_weather.windspeed;
-                const rainProb = data.hourly.precipitation_probability[0]; // 현재 시간 강수확률
+                const rainProb = data.hourly.precipitation_probability[0]; // 현재 시간대의 강수 확률
                 
-                // 체감온도 계산 로직
+                // 체감온도 계산 (풍속 반영)
                 const feelTemp = Math.round(temp - (wind * 0.7));
                 
                 updateUI(temp, feelTemp, rainProb);
             } catch (error) {
-                console.error("API 로드 실패", error);
+                console.error("날씨 정보 로드 실패", error);
                 document.getElementById('status-text').innerText = "연결 오류";
             } finally {
                 document.getElementById('loader').style.display = 'none';
             }
         }
 
+        // 3. UI 업데이트
         function updateUI(temp, feelTemp, rain) {
             document.getElementById('main-temp').innerText = temp;
             document.getElementById('feel-temp').innerText = feelTemp;
 
+            // 체감온도 기준 코디 매칭
             const outfit = outfitData.find(data => feelTemp <= data.max) || outfitData[outfitData.length-1];
             document.getElementById('outfit-title').innerText = outfit.title;
             document.getElementById('outfit-icon').innerText = outfit.icon;
@@ -110,9 +115,11 @@
             const outfitDesc = document.getElementById('outfit-desc');
             rainContainer.innerHTML = '';
             
+            // 강수 확률 50% 이상일 때 비 효과 활성화
             if (rain >= 50) {
                 rainBadge.classList.remove('hidden');
-                outfitDesc.innerHTML = `<span class="text-blue-500 font-bold">우산을 꼭 챙기시고,</span><br>${outfit.desc}`;
+                outfitDesc.innerHTML = `<span class="text-blue-500 font-bold font-black">우산을 꼭 챙기시고,</span><br>${outfit.desc}`;
+                
                 for(let i=0; i<25; i++) {
                     const drop = document.createElement('div');
                     drop.className = 'rain';
@@ -128,11 +135,12 @@
         }
 
         function handleError() {
-            document.getElementById('status-text').innerText = "위치 차단됨";
+            document.getElementById('status-text').innerText = "위치 확인 실패";
             document.getElementById('loader').style.display = 'none';
             alert("정확한 날씨를 위해 위치 권한을 허용해 주세요!");
         }
 
+        // 앱 실행 시 자동 시작
         window.onload = getLocation;
     </script>
 </body>
